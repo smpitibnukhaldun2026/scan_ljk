@@ -124,3 +124,7 @@ section { padding: 20px 16px 0; } .badan { padding: 18px 16px; display: grid; ga
 .cip-skor { flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px; } .cip-skor button { min-height: 46px; padding: 4px; border: 1px solid #ccd1da; border-radius: 11px; background: #fff; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; } .cip-skor [aria-pressed=true] { background: var(--ungu); border-color: var(--ungu); color: #fff; }
 .tulis { scroll-margin: 90px 0 100px; } .tulis.sudah { border-color: #bbe7c9; }
 @media (min-width: 960px) { .tinjau { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: 16px 20px; align-items: start; } .tj-info { grid-column: 1 / -1; grid-row: 1; } .tj-foto { grid-column: 1; grid-row: 2 / span 2; } .tj-isi { grid-column: 2; grid-row: 2; } .tj-jawab { grid-column: 2; grid-row: 3; } }
+
+/* Bar mapel, kelas, ujian */
+.bar-ujian { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-bottom: 14px; } .bar-ujian .isian { margin: 0; min-width: 0; } .bar-ujian select { width: 100%; min-width: 0; } .bar-ujian .lebar-bar { grid-column: 1 / -1; } .bar-ujian.guru { grid-template-columns: 2fr 3fr; } .bar-ujian.guru .lebar-bar { grid-column: auto; } .ket-unduh { margin: 8px 2px 12px; }
+@media (min-width: 760px) { .bar-ujian { grid-template-columns: 1fr 1fr 2fr; } .bar-ujian.guru { grid-template-columns: 1fr 2fr; max-width: 760px; } .bar-ujian .lebar-bar { grid-column: auto; } }

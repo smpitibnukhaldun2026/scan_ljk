@@ -36,7 +36,7 @@ function kartuUjian(u, ke) {
 /* Filter kelas bersama: sekali dipilih, berlaku di Beranda, Bank Soal, Kalender, Pesan, dan pemilih ujian */
 function pilihKelas(label) { return '<label class="' + (label ? 'isian' : 'pilih-kelas') + '">' + (label ? '<span>Kelas</span>' : '') + '<select data-kelas aria-label="Filter kelas">' + opsi([['', 'Semua kelas']].concat(Sesi.boot.kelas), Sesi.kelas) + '</select></label>'; }
 function saringKelas(l) { return Sesi.kelas ? l.filter(function (u) { return u.kelas.indexOf(Sesi.kelas) > -1; }) : l; }
-function kelasAwal(u) { return u.kelas.length > 1 && u.kelas.indexOf(Sesi.kelas) > -1 ? Sesi.kelas : ''; }
+function kelasAwal(u) { return Sesi.kelas && u.kelas.indexOf(Sesi.kelas) > -1 ? Sesi.kelas : ''; }
 function kosongKelas(ap) { return '<div class="kosong">' + ikon('cari') + '<h3>Tidak ada ' + ap + ' untuk kelas ' + esc(Sesi.kelas) + '</h3><p>Pilih kelas lain di atas.</p></div>'; }
 document.addEventListener('change', function (e) { if (!e.target.matches || !e.target.matches('[data-kelas]')) return; Sesi.kelas = e.target.value; e.target.blur(); Router.tampil(true); });
 function daftarUjian() { return Q('ujian.list', { mapel: Sesi.mapel }); }
@@ -45,8 +45,34 @@ function pilihUjian(judul, ket, id, saring) {
   return daftarUjian().then(function (l) { l = saring ? l.filter(saring) : l; var ada = l.length; l = saringKelas(l); return kepala(judul, Sesi.mapel) + '<div class="badan"><div class="bar-saring">' + pilihMapelBar() + pilihKelas(1) + '</div><p class="ket">' + ket + '</p>' + (l.length ? '<div class="daftar">' + l.map(function (u) { return kartuUjian(u, '#/' + id + '?u='); }).join('') + '</div>' : ada ? kosongKelas('ujian') : kosong('soal', 'Belum ada ujian yang siap', 'Buat ujian dan isi soalnya di Bank Soal.', '<a class="tbl utama" href="#/ujian">Buka Bank Soal</a>')) + '</div>'; });
 }
 /* Pemilih mapel: guru hanya melihat mapel yang diampunya */
-function pilihMapelBar() { var m = Sesi.boot.me.mapel, k = Sesi.boot.kodeMapel || {}; return '<label class="isian bar-mapel"><span>Mapel</span><select id="pmapel">' + opsi(m.map(function (x) { return [x, x + (k[x] ? ' (kode ' + k[x] + ')' : '')]; }), Sesi.mapel) + '</select></label>'; }
+function pilihMapelBar() { var m = Sesi.boot.me.mapel, k = Sesi.boot.kodeMapel || {}; if (m.length < 2 && !Sesi.admin()) return ''; return '<label class="isian bar-mapel"><span>Mapel</span><select id="pmapel">' + opsi(m.map(function (x) { return [x, x + (k[x] ? ' (kode ' + k[x] + ')' : '')]; }), Sesi.mapel) + '</select></label>'; }
 document.addEventListener('change', function (e) { if (e.target.id !== 'pmapel') return; Sesi.pilihMapel(e.target.value); e.target.blur(); Router.tampil(true); });
+/* Bar kelas dan ujian di halaman yang membuka satu ujian (Rekap, Input Nilai). Pilihan mapel hanya untuk admin. */
+function layakBuka(hal, u) { return hal === 'rekap' ? !!(u.stat && u.stat.n) : u.jml_soal > 0; }
+function barUjian(hal, d, kelas) {
+  var m = Sesi.boot.me.mapel, l = d.daftar.filter(function (u) { return u.id === d.u.id || (layakBuka(hal, u) && (!kelas || u.kelas.indexOf(kelas) > -1)); }); if (!l.some(function (u) { return u.id === d.u.id; })) l = [d.u].concat(l);
+  return '<div class="bar-ujian' + (Sesi.admin() ? '' : ' guru') + '">' + (Sesi.admin() ? '<label class="isian"><span>Mapel</span><select data-bar="mapel">' + opsi(m.indexOf(d.u.mapel) < 0 ? [d.u.mapel].concat(m) : m, d.u.mapel) + '</select></label>' : '') + '<label class="isian"><span>Kelas</span><select data-bar="kelas">' + opsi([['', 'Semua kelas']].concat(Sesi.boot.kelas), kelas) + '</select></label><label class="isian lebar-bar"><span>Ujian</span><select data-bar="ujian">' + opsi(l.map(function (u) { return [u.id, u.nama]; }), d.u.id) + '</select></label></div>';
+}
+/* Buka ujian terbaru yang sesuai mapel dan kelas; bila tidak ada, tampilkan daftar ujiannya */
+function bukaUjianCocok(hal, l) {
+  var u = saringKelas(l).filter(function (x) { return layakBuka(hal, x); })[0]; if (!u) { toast('Belum ada ujian yang sesuai' + (Sesi.kelas ? ' untuk kelas ' + Sesi.kelas : '') + '.'); return Router.ke('#/' + hal); }
+  delete HST[hal + u.id]; Router.ke('#/' + hal + '?u=' + u.id);
+}
+document.addEventListener('change', function (e) {
+  var t = e.target, j = t.dataset && t.dataset.bar, hal = Router.id, id = Router.q.u, a, v; if (!j) return; v = t.value; t.blur(); a = Data.lihat('ujian.detail', { id: id });
+  if (j === 'ujian') { delete HST[hal + v]; return Router.ke('#/' + hal + '?u=' + v); }
+  if (j === 'mapel') { Sesi.pilihMapel(v); return Q('ujian.list', { mapel: v }).then(function (l) { if (Router.id === hal && Router.q.u === id && Sesi.mapel === v) bukaUjianCocok(hal, l); }).catch(gagal); }
+  Sesi.kelas = v; if (!v || (a && a.ujian.kelas.indexOf(v) > -1)) { st(hal + id).kelas = v; return Router.tampil(true); }
+  bukaUjianCocok(hal, Data.lihat('ujian.list', { mapel: Sesi.mapel }) || []);
+});
+function muatD(q) { return q.u ? muatU(q).concat([['ujian.list', { mapel: Sesi.mapel }]]) : muatU(q); }
+/* Data ujian beserta daftar ujian semapel, dalam satu perjalanan */
+function ambilD(q) {
+  return Promise.all([ambilU(q), Q('ujian.list', { mapel: Sesi.mapel })]).then(function (h) {
+    var d = h[0]; d.daftar = h[1]; if (d.u.mapel === Sesi.mapel || Sesi.boot.me.mapel.indexOf(d.u.mapel) < 0) return d;
+    Sesi.mapel = d.u.mapel; Simpan.tulis('mapel', d.u.mapel); return Q('ujian.list', { mapel: d.u.mapel }).then(function (l) { d.daftar = l; return d; });      // ujian dibuka lewat tautan mapel lain
+  });
+}
 function muatU(q) { return q.u ? [['ujian.detail', { id: q.u }], ['nilai.data', { ujian: q.u }]] : [['ujian.list', { mapel: Sesi.mapel }]]; }
 function ambilU(q) { return Promise.all(muatU(q).map(function (x) { return Q(x[0], x[1]); })).then(function (h) { return { u: h[0].ujian, semua: h[0].soal, soal: h[0].soal.filter(CC.aktif), siswa: h[0].siswa, nilai: h[1] }; }); }
 function batang(bin, label, satuan) {
