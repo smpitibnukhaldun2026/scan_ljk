@@ -128,3 +128,12 @@ section { padding: 20px 16px 0; } .badan { padding: 18px 16px; display: grid; ga
 /* Bar mapel, kelas, ujian */
 .bar-ujian { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-bottom: 14px; } .bar-ujian .isian { margin: 0; min-width: 0; } .bar-ujian select { width: 100%; min-width: 0; } .bar-ujian .lebar-bar { grid-column: 1 / -1; } .bar-ujian.guru { grid-template-columns: 2fr 3fr; } .bar-ujian.guru .lebar-bar { grid-column: auto; } .ket-unduh { margin: 8px 2px 12px; }
 @media (min-width: 760px) { .bar-ujian { grid-template-columns: 1fr 1fr 2fr; } .bar-ujian.guru { grid-template-columns: 1fr 2fr; max-width: 760px; } .bar-ujian .lebar-bar { grid-column: auto; } }
+
+/* Master Data */
+.kls { border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 14px 12px; min-width: 0; }
+.kls legend { font-weight: 600; padding: 0 6px; }
+.kls-aksi { display: flex; gap: 16px; }
+.kls-isi { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0 10px; }
+.kls .centang small { color: var(--redup); }
+.alamat { display: block; overflow-wrap: anywhere; background: #f3f0ff; border-radius: 10px; padding: 10px 12px; font-size: 14px; user-select: all; }
+#hmaster:not(:empty) { margin-top: 14px; }

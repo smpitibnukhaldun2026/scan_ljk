@@ -4,7 +4,7 @@ var TIPE = { PG: 'Pilihan ganda', PGK: 'PGK kategori', PGK_MCMA: 'PGK MCMA', ISI
 var MENU = [
   ['ujian', 'soal', 'Bank Soal', 'Soal dan kunci', 'ungu'], ['kop', 'kop', 'Kop Lembar', 'Atur kop sekolah', 'oranye', 1], ['template', 'cetak', 'Template LJK', 'Lembar jawaban', 'biru'],
   ['scan', 'scan', 'Koreksi Scan', 'Foto lembar', 'hijau'], ['nilai', 'pena', 'Input Nilai', 'Isian dan uraian', 'merah'], ['rekap', 'grafik', 'Rekap & Ekspor', 'Excel dan PDF', 'kuning'],
-  ['siswa', 'siswa', 'Data Siswa', 'NIS dan nama', 'toska'], ['guru', 'guru', 'Data Guru', 'Akun dan mapel', 'ungu', 1], ['kodemapel', 'buku', 'Data Mapel', 'Kode untuk LJK', 'oranye', 1], ['atur', 'atur', 'Pengaturan', 'Mapel dan akun', 'biru']
+  ['siswa', 'siswa', 'Data Siswa', 'NIS dan nama', 'toska'], ['guru', 'guru', 'Data Guru', 'Akun dan mapel', 'ungu', 1], ['kodemapel', 'buku', 'Data Mapel', 'Kode untuk LJK', 'oranye', 1], ['master', 'segar', 'Master Data', 'Sinkron siswa, guru', 'hijau', 1], ['atur', 'atur', 'Pengaturan', 'Mapel dan akun', 'biru']
 ];
 function menuKu() { return MENU.filter(function (m) { return !m[5] || Sesi.admin(); }); }
 function kepala(judul, sub, kanan) { return '<header class="kepala"><button class="bulat" data-aksi="kembali" aria-label="Kembali">' + ikon('kiri') + '</button><div><h1>' + esc(judul) + '</h1>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' + (kanan || '') + '</header>'; }
@@ -94,6 +94,7 @@ Halaman.masuk = {
     $('#fdarurat').onsubmit = function (e) { e.preventDefault(); var b = $('button', this), f = new FormData(this); b.disabled = true; Sesi.masuk('auth.darurat', { user: f.get('user'), pass: f.get('pass') }).catch(function (er) { b.disabled = false; gagal(er); }); };
     var kotak = $('#gbtn');
     Q('auth.config', {}).then(function (c) {
+      if (c.sso) { kotak.insertAdjacentHTML('beforebegin', '<button type="button" class="tbl utama besar" id="bsso">' + ikon('guru') + 'Masuk dengan akun sekolah</button>'); $('#bsso').onclick = function () { this.disabled = true; Sso.mulai(c.sso); }; if (!c.clientId) { kotak.innerHTML = ''; return; } }
       if (!c.clientId) { kotak.innerHTML = '<p class="catatan">Login Google belum diatur. Admin dapat masuk dengan sandi di bawah.</p>'; $('.login details').open = true; return; }
       var gbr = function () { google.accounts.id.initialize({ client_id: c.clientId, callback: function (r) { kotak.classList.add('sibuk'); Sesi.masuk('auth.google', { credential: r.credential }).catch(function (e) { kotak.classList.remove('sibuk'); gagal(e); }); } }); kotak.innerHTML = ''; google.accounts.id.renderButton(kotak, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'id', width: 280 }); };
       if (window.google && google.accounts) return gbr(); var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = gbr; s.onerror = function () { kotak.innerHTML = '<p class="catatan">Tombol Google tidak dapat dimuat. Periksa koneksi internet.</p>'; }; document.head.appendChild(s);
@@ -261,6 +262,55 @@ function tebakKop(im) {
   var l = kl.findIndex(function (n) { return n > 0; }), rr = w - 1; while (rr > l && !kl[rr]) rr--; return [Math.max(0, (l - 3) / w), Math.max(0, (atas - 2) / h), Math.min(1, (rr + 4) / w), Math.min(1, (bawah + 3) / h)];
 }
 function kecilkanLogo(f) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { var m = 320, d; do { var r = Math.min(1, m / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * r)); c.height = Math.max(1, Math.round(i.naturalHeight * r)); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', 0.86); m *= 0.8; } while (d.length > 45000); URL.revokeObjectURL(i.src); ok(d); }; i.onerror = no; i.src = URL.createObjectURL(f); }); }
+
+/* ================= MASTER DATA ================= */
+var KOLOM_MASTER = ['Siswa: NIS, NISN, Nama Lengkap, Kelas, Status Aktif', 'Pegawai: Nama Lengkap, Jabatan, Status Kerja, Email'];
+function waktuIndo(w) { return tglIndo(w) + ' pukul ' + String(w).slice(11, 16).replace(':', '.'); }
+Halaman.master = {
+  judul: 'Master Data', bebas: true, admin: true, induk: 'master', muat: function () { return [['master.data', {}]]; },
+  render: function () { var s = st('master'); return Q('master.data', {}).then(function (m) {
+    Halaman.master.m = m; var ada = !!m.kunci, r = m.hasil, h = kepala('Master Data', ada ? 'Terhubung sebagai ' + m.app : 'Belum terhubung') + '<div class="badan dua"><div>';
+    if (ada) {
+      h += '<div class="kartu form"><h2>Sinkronisasi</h2>' + (m.galat ? '<p class="catatan bahaya">Sinkron otomatis ' + waktuIndo(m.galat.waktu) + ' gagal. ' + esc(m.galat.pesan) + '</p>' : '') + (r ? '<p class="ket">Terakhir ' + waktuIndo(r.waktu) + (r.oto ? ' (otomatis)' : '') + '. Siswa: ' + r.tambah + ' baru, ' + r.ubah + ' berubah, ' + r.hapus + ' keluar.' + (r.guru ? ' Guru: ' + r.guru.tambah + ' baru, ' + r.guru.nonaktif + ' dinonaktifkan.' : '') + (r.salah ? ' ' + r.salah + ' siswa dilewati.' : '') + '</p>' : '<p class="ket">Belum pernah disinkronkan. Periksa dulu, belum ada yang ditulis pada tahap ini.</p>') + '<button class="tbl utama" data-aksi="periksa">' + ikon('segar') + 'Periksa perubahan</button></div><div id="hmaster">' + (s.h ? this.hasil(s.h) : '') + '</div>';
+    } else h += '<div class="kartu form"><h2>Siapkan di Master Data</h2><ol class="cara-pasang"><li>Buka <b>Aplikasi Konsumen</b>, lalu tambahkan aplikasi bernama <b>Scan Jawaban</b>.</li><li>Centang kolom ini:<br>' + KOLOM_MASTER.join('<br>') + '</li><li>Salin <b>kunci API</b>. Kunci hanya tampil sekali.</li><li>Isi formulir di halaman ini, lalu simpan.</li></ol></div>';
+    h += '</div><div><form class="kartu form" id="fmaster" novalidate><h2>Sambungan</h2>' + isian('url', 'URL backend Master Data', m.url, { ph: 'https://script.google.com/macros/s/…/exec', ket: 'Sama dengan isi js/config.js di Master Data.' }) + isian('kunci', 'Kunci API', '', { tipe: 'password', ph: m.kunci || 'mds_APP-…', ket: ada ? 'Kosongkan bila tidak diganti.' : 'Disimpan di server, tidak tampil lagi di browser.', x: ' autocomplete="off"' }) + isian('situs', 'Alamat situs Master Data (untuk login bersama)', m.situs, { ph: 'https://nama.workers.dev/', ket: 'Boleh dikosongkan. Bila diisi, halaman masuk menampilkan tombol "Masuk dengan akun sekolah".' })
+      + '<label class="isian"><span>Nomor siswa di LJK</span><select name="nomor">' + opsi([['NIS', 'NIS'], ['NISN', 'NISN']], m.nomor) + '</select></label><label class="centang"><input type="checkbox" name="guru"' + (m.guru ? ' checked' : '') + '> Ambil juga data guru</label><label class="centang"><input type="checkbox" name="oto"' + (m.oto ? ' checked' : '') + '> Sinkronkan otomatis setiap hari sekitar pukul 03.00</label><button class="tbl' + (ada ? '' : ' utama') + '">Simpan sambungan</button>' + (ada ? '<button type="button" class="tbl bahaya" data-aksi="putus">Putuskan sambungan</button>' : '') + '</form>'
+      + (m.situs && m.app ? '<div class="kartu form"><h2>Alamat kembali</h2><p class="ket">Daftarkan alamat ini di Master Data → Aplikasi Konsumen → tombol SSO.</p><code class="alamat">' + esc(location.origin + location.pathname) + '</code></div>' : '') + '</div></div>';
+    return h;
+  }.bind(this), function (e) { if (e.code === 'NOT_FOUND' || e.code === 'VALIDATION') throw new ApiError('X', 'Server Scan Jawaban belum versi 1.13.0. Perbarui berkas di Apps Script, lalu Deploy sebagai Versi baru.'); throw e; }); },
+  pasang: function () {
+    $('#fmaster').onsubmit = function (e) { e.preventDefault(); var f = this, d = new FormData(f), b = $('button:not([type=button])', f); b.disabled = true;
+      T('master.simpan', { url: d.get('url').trim(), kunci: d.get('kunci').trim(), situs: d.get('situs').trim(), nomor: d.get('nomor'), guru: !!d.get('guru'), oto: !!d.get('oto') }, { sesudah: [['master.data', {}]] }).then(function () { st('master').h = null; toast('Sambungan disimpan', 'ok'); Router.tampil(true); }, function (er) { b.disabled = false; Dialog.galat(f, er); }); };
+    this.jumlah();
+  },
+  tahan: function () { return !!st('master').h; },
+  orang: function (judul, x, tulis) { return x.n ? '<details><summary>' + x.n + ' ' + judul + '</summary><ul>' + x.contoh.map(function (o) { return '<li>' + tulis(o) + '</li>'; }).join('') + (x.n > x.contoh.length ? '<li>dan ' + (x.n - x.contoh.length) + ' lainnya</li>' : '') + '</ul></details>' : ''; },
+  hasil: function (h) {
+    var g = h.guru, siswa = function (o) { return esc(o.nama) + ' · ' + esc(o.nis) + ' · ' + esc(o.kelas); }, L = h.nomor === 'NIS' ? 'NISN' : 'NIS';
+    var salahNomor = h.jmlLama && h.cocokLain > h.cocok, t = '<div class="kartu form periksa"><h2>Hasil pemeriksaan</h2>';
+    if (salahNomor) t += '<p class="catatan bahaya">Data di sini tampaknya memakai <b>' + L + '</b>, bukan ' + h.nomor + ' (' + h.cocokLain + ' cocok, dibanding ' + h.cocok + '). Ganti "Nomor siswa di LJK" ke ' + L + ' lalu simpan, supaya siswa tidak tercatat dua kali.</p>';
+    if (h.panjang) t += '<p class="catatan">' + h.panjang + ' siswa punya ' + h.nomor + ' lebih panjang dari ' + h.digit + ' kolom di LJK. Buat template LJK baru dengan jumlah kolom yang cukup.</p>';
+    t += '<p id="jmaster" class="baik"></p><fieldset class="kls"><legend>Kelas yang diambil</legend><div class="kls-aksi"><button type="button" class="taut" data-aksi="semua" data-v="1">Pilih semua</button><button type="button" class="taut" data-aksi="semua" data-v="">Kosongkan</button></div><div class="kls-isi">' + h.kelas.map(function (k) { return '<label class="centang"><input type="checkbox" data-change="kelas" value="' + esc(k.kelas) + '"' + (k.pakai ? ' checked' : '') + '> ' + esc(k.kelas) + ' <small>' + k.n + '</small></label>'; }).join('') + '</div></fieldset>';
+    t += this.orang('siswa berubah nama atau kelas', h.ubah, function (o) { return esc(o.dari) + ' → ' + esc(o.nama + ' · ' + o.kelas); }) + this.orang('siswa nonaktif atau lulus, dikeluarkan dari daftar (nilainya tetap ada)', h.keluar, siswa) + this.orang('siswa dilewati, perlu dilengkapi di Master Data', h.salah, function (o) { return esc(o.nama) + (o.kelas ? ' · ' + esc(o.kelas) : '') + ': ' + esc(o.sebab); });
+    if (h.asing.n) t += this.orang('siswa di sini tidak ditemukan di Master Data', h.asing, siswa) + '<label class="centang"><input type="checkbox" id="basing"' + (st('master').asing ? ' checked' : '') + ' data-change="asing"> Hapus juga yang tidak ditemukan</label>';
+    if (g) t += '<p><b>Guru:</b> ' + g.tambah.n + ' akun baru, ' + g.nama.n + ' ganti nama, ' + g.nonaktif.n + ' dinonaktifkan.</p>' + this.orang('guru baru, mapelnya diisi di Data Guru', g.tambah, function (o) { return esc(o.nama) + ' · ' + esc(o.email); }) + this.orang('guru dinonaktifkan', g.nonaktif, function (o) { return esc(o.nama); }) + (g.tanpaEmail ? '<p class="ket">' + g.tanpaEmail + ' guru dilewati karena emailnya kosong di Master Data.</p>' : '') + (g.lain ? '<p class="ket">' + g.lain + ' pegawai dengan jabatan selain guru tidak diambil.</p>' : '');
+    return t + '<button class="tbl utama besar" data-aksi="sinkron"' + (salahNomor ? ' data-ragu="1"' : '') + '>Sinkronkan sekarang</button></div>';
+  },
+  jumlah: function () { var h = st('master').h, e = $('#jmaster'); if (!h || !e) return; var a = 0, u = 0, n = 0; h.kelas.forEach(function (k) { if (k.pakai) { a += k.tambah; u += k.ubah; n += k.n; } }); e.textContent = n + ' siswa aktif dipilih: ' + a + ' baru, ' + u + ' berubah.'; $('#hmaster [data-aksi=sinkron]').disabled = !n; },
+  aksi: {
+    periksa: function (b) { b.disabled = true; var ht = $('#hmaster'); ht.innerHTML = '<div class="kartu"><p class="ket" role="status">Mengambil data dari Master Data. Biasanya 5 sampai 20 detik…</p></div>'; T('master.pindai', {}).then(function (h) { st('master').h = h; if (Router.id === 'master') Router.tampil(true); }, function (e) { b.disabled = false; ht.innerHTML = '<div class="kartu"><p class="catatan bahaya">' + esc(e.message) + '</p></div>'; }); },
+    kelas: function (i) { st('master').h.kelas.forEach(function (k) { if (k.kelas === i.value) k.pakai = i.checked; }); Halaman.master.jumlah(); },
+    semua: function (b) { st('master').h.kelas.forEach(function (k) { k.pakai = !!b.dataset.v; }); $$('.kls input').forEach(function (i) { i.checked = !!b.dataset.v; }); Halaman.master.jumlah(); },
+    asing: function (i) { st('master').asing = i.checked; },
+    sinkron: function (b) {
+      var s = st('master'), jalan = function () { b.disabled = true; b.textContent = 'Menyinkronkan…'; T('master.sinkron', { lewati: s.h.kelas.filter(function (k) { return !k.pakai; }).map(function (k) { return k.kelas; }), hapus: !!s.asing }, { sesudah: [['master.data', {}], ['siswa.list', {}], ['guru.list', {}]] }).then(function (r) { s.h = null; s.asing = false; toast('Selesai: ' + r.tambah + ' siswa baru, ' + r.ubah + ' berubah', 'ok'); if (Router.id === 'master') Router.tampil(true); Sesi.segarkan(); }, function (e) { b.disabled = false; b.textContent = 'Sinkronkan sekarang'; gagal(e); }); };
+      if (b.dataset.ragu) Dialog.tanya('Nomor siswa berbeda', 'Siswa bisa tercatat dua kali. Sebaiknya ganti pilihan nomor dulu.', 'Tetap sinkronkan', true).then(function (y) { if (y) jalan(); });
+      else if (s.asing && s.h.asing.n) Dialog.tanya('Hapus ' + s.h.asing.n + ' siswa?', 'Siswa yang tidak ada di Master Data dihapus dari daftar. Nilai yang sudah ada tetap tersimpan.', 'Hapus dan sinkronkan', true).then(function (y) { if (y) jalan(); });
+      else jalan();
+    },
+    putus: function () { Dialog.tanya('Putuskan sambungan?', 'Daftar siswa, guru, dan nilai tetap ada. Kunci API dan sinkron otomatis dihapus.', 'Putuskan', true).then(function (y) { if (y) T('master.simpan', { putus: true }, { sesudah: [['master.data', {}]] }).then(function () { st('master').h = null; toast('Sambungan diputus', 'ok'); Router.tampil(true); }, gagal); }); }
+  }
+};
 
 /* ================= PENGATURAN ================= */
 Halaman.atur = {

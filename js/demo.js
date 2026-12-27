@@ -12,6 +12,12 @@
     db: DBx, demo: true, prop: function (k) { return props[k] || ''; }, setProp: function (k, v) { props[k] = v; }, uuid: uid, now: function () { return new Date().toISOString().slice(0, 19).replace('T', ' '); },
     lock: function (fn) { var r = fn(); simpanD(); return r; }, buatToken: function (id) { return 'demo.' + id; }, cekToken: function (t) { return /^demo\./.test(t || '') ? { id: t.slice(5) } : null; },
     google: function () { throw CC.galat('SETUP', 'Mode demo.'); }, darurat: function () { throw CC.galat('SETUP', 'Mode demo.'); }, gantiSandi: function () { }, arsip: function () { }, segarkan: function () { },
+    masterJadwal: function () { }, masterTukar: function () { throw CC.galat('SETUP', 'Mode demo.'); },
+    masterAmbil: function () {                                         // contoh: satu siswa naik kelas, satu lulus, satu kelas baru
+      var l = DBx.all('Siswa').map(function (s, i) { return { NIS: s.nis, NISN: '00' + s.nis + '11', Nama_Lengkap: s.nama, Kelas: i === 0 ? '8B' : s.kelas, Status_Aktif: i === 41 ? 'Nonaktif' : 'Aktif' }; });
+      ['Alya Contoh', 'Bima Contoh', 'Citra Contoh'].forEach(function (n, i) { l.push({ NIS: String(250101 + i), NISN: '', Nama_Lengkap: n, Kelas: '7A', Status_Aktif: 'Aktif' }); }); l.push({ NIS: '', NISN: '', Nama_Lengkap: 'Dewi Contoh', Kelas: '7A', Status_Aktif: 'Aktif' });
+      return { siswa: l, pegawai: [['Rina Wulandari, S.Pd.', 'rina@contoh.sch.id', 'Guru Matematika'], ['Bagas Pratama', 'bagas@contoh.sch.id', 'Guru IPA'], ['Sari Contoh', 'sari@contoh.sch.id', 'Guru Bahasa Indonesia'], ['Joko Contoh', 'joko@contoh.sch.id', 'Staf TU']].map(function (x) { return { Nama_Lengkap: x[0], Email: x[1], Jabatan: x[2], Status_Kerja: 'Aktif' }; }) };
+    },
     migrasi: function () { throw CC.galat('SETUP', 'Impor dari spreadsheet lama tersedia setelah backend dipasang.'); }, catat: function (a, e) { console.error(a, e); }
   };
   var satu = function (a, t, p) { return JSON.parse(JSON.stringify(CC.handle({ action: a, token: t, payload: p }))); };

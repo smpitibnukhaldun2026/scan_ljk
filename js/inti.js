@@ -54,7 +54,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 window.addEventListener('appinstalled', function () { Pasang.ajakan = null; Pasang.sembunyi(); toast('Aplikasi terpasang. Buka dari layar utama.', 'ok'); });
 
 /* ---------- Klien API ---------- */
-var BACA = {}; 'auth.config auth.boot ujian.list ujian.detail nilai.data kop.data siswa.list guru.list mapel.list template.list setelan.data'.split(' ').forEach(function (a) { BACA[a] = 1; });
+var BACA = {}; 'auth.config auth.boot ujian.list ujian.detail nilai.data kop.data siswa.list guru.list mapel.list template.list setelan.data master.data'.split(' ').forEach(function (a) { BACA[a] = 1; });
 var AMAN_ULANG = { 'nilai.simpan': 1, 'scan.arsip': 1 };           // berkunci ujian + NIS, mengulang tidak menggandakan data
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
@@ -86,7 +86,7 @@ var API = {
 /* ---------- Lapisan data ---------- */
 function hashData(d) { var s = JSON.stringify(d) || '', h = 5381; for (var i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) | 0; return h; }
 /* Baca yang wajib diambil ulang setelah aksi tulis tertentu; sisanya tetap tampil seketika lalu disegarkan di latar */
-var DAMPAK = { 'nilai.simpan': /^$/, 'nilai.hapus': /^(nilai\.data|ujian\.list)/, 'soal.simpan': /^(nilai\.data|ujian)/, 'ujian.simpan': /^ujian/, 'ujian.hapus': /^ujian/, 'kop.simpan': /^(kop|ujian\.detail)/, 'template.simpan': /^(template|ujian|kop)/, 'template.hapus': /^template/, 'mapel.simpan': /^/, 'mapel.hapus': /^mapel/, 'siswa.impor': /^(siswa|ujian)/, 'siswa.simpan': /^(siswa|ujian)/, 'siswa.hapus': /^(siswa|ujian)/, 'guru.simpan': /^(guru|mapel)/, 'setelan.simpan': /^setelan/, 'setelan.sandi': /^$/, 'migrasi.pindai': /^$/ };
+var DAMPAK = { 'nilai.simpan': /^$/, 'nilai.hapus': /^(nilai\.data|ujian\.list)/, 'soal.simpan': /^(nilai\.data|ujian)/, 'ujian.simpan': /^ujian/, 'ujian.hapus': /^ujian/, 'kop.simpan': /^(kop|ujian\.detail)/, 'template.simpan': /^(template|ujian|kop)/, 'template.hapus': /^template/, 'mapel.simpan': /^/, 'mapel.hapus': /^mapel/, 'siswa.impor': /^(siswa|ujian)/, 'siswa.simpan': /^(siswa|ujian)/, 'siswa.hapus': /^(siswa|ujian)/, 'guru.simpan': /^(guru|mapel)/, 'setelan.simpan': /^setelan/, 'setelan.sandi': /^$/, 'migrasi.pindai': /^$/, 'master.simpan': /^(master|auth\.config)/, 'master.pindai': /^$/, 'master.sinkron': /^(siswa|guru|ujian|master)/ };
 var Data = {
   c: {}, inflight: {}, epoch: 0, dipakai: {}, antre: null, SEGAR: 30000,
   kunci: function (a, p) { return a + '|' + JSON.stringify(p || {}); },
@@ -190,10 +190,22 @@ var Sesi = {
     return T(aksi, p, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) { Data.segarkanSemua(); s.simpanToken(r.data.token); var b = r.sesudah && r.sesudah[0]; return b && b.ok ? b.data : T('auth.boot', {}); })
       .then(function (b) { s.terapkan(b); Antre.pulihkan(); Router.kerangka(); location.hash = s.mapel || !b.me.mapel.length ? '#/beranda' : '#/mapel'; Router.tampil(); });
   },
-  segarkan: function () { var s = this, l = hashData(this.boot); return API.panggil('auth.boot', {}, { diam: true }).then(function (b) { if (hashData(b) !== l) { s.terapkan(b); Router.kerangka(); Router.segarkanDiam(); } }).catch(function () { }); },
+  segarkan: function () { var s = this, lama = this.boot, l = hashData(this.boot); return API.panggil('auth.boot', {}, { diam: true }).then(function (b) { if (s.boot && s.boot.me.id === lama.me.id && hashData(b) !== l) { s.terapkan(b); Router.kerangka(); Router.segarkanDiam(); } }).catch(function () { }); },
   berakhir: function (msg) { if (!this.boot && !API.token) return; this.bersih(); toast(msg || 'Sesi berakhir.', 'galat'); location.hash = '#/masuk'; Router.tampil(); },
-  bersih: function () { this.boot = null; this.mapel = this.kelas = ''; API.token = ''; HST = {}; ['token', 'boot'].forEach(function (k) { Simpan.hapus(k); }); Data.segarkanSemua(); },
+  bersih: function () { this.boot = null; this.mapel = this.kelas = ''; API.token = ''; HST = {}; Router.kerangka(); ['token', 'boot'].forEach(function (k) { Simpan.hapus(k); }); Data.segarkanSemua(); },
   keluar: function () { var s = this, f = function () { s.bersih(); Simpan.hapus('antre_' + Antre.uid); Antre.tunda = {}; Antre.arsip = []; Antre.tanda(); location.hash = '#/masuk'; Router.tampil(); }; if (Antre.jumlah()) Dialog.tanya('Masih ada nilai yang belum terkirim', 'Bila keluar sekarang, ' + Antre.jumlah() + ' data yang belum terkirim akan hilang.', 'Tetap keluar', true).then(function (y) { if (y) f(); }); else f(); }
+};
+
+/* ---------- Login bersama: guru masuk di Master Data, lalu kembali ke sini membawa kode sekali pakai ---------- */
+var Sso = {
+  mulai: function (alamat) { var s = uid(); Simpan.tulis('sso', { s: s, t: Date.now() }); location.href = alamat + s; },
+  kembali: function () {                                             // mengembalikan true bila halaman ini dibuka dari Master Data
+    var q = new URLSearchParams(location.search), kode = q.get('sso_kode'), w = Simpan.baca('sso'); if (!kode) return false;
+    Simpan.hapus('sso'); history.replaceState(null, '', location.pathname + '#/masuk');      // kode tidak tertinggal di riwayat
+    if (!w || w.s !== q.get('sso_state') || Date.now() - w.t > 900000) { Router.tampil(); toast('Login dibatalkan. Silakan masuk lagi.', 'galat'); return true; }
+    $('#isi').innerHTML = '<div class="login"><div class="login-atas"><div class="logo">' + ikon('scan') + '</div><h1>Scan Jawaban</h1><p role="status">Memeriksa akun sekolah Anda…</p></div></div>'; document.body.dataset.hal = 'masuk';
+    Sesi.masuk('auth.sso', { kode: kode }).catch(function (e) { Router.tampil(); gagal(e); }); return true;
+  }
 };
 
 /* ---------- Router ---------- */
@@ -224,7 +236,7 @@ var Router = {
   navAktif: function (id, h) { $$('.nav a').forEach(function (a) { var n = a.dataset.id; if (n === id || n === h.induk) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); },
   kerangka: function () { document.body.classList.toggle('dalam', !!Sesi.boot); if (window.gambarNav) gambarNav(); },
   hangat: function () {                                              // ambil lebih dulu data yang hampir pasti dibuka
-    if (!Sesi.boot) return; var m = Sesi.boot.me.mapel, d = m.slice(0, 5).map(function (x) { return ['ujian.list', { mapel: x }]; }); d.push(['siswa.list', {}], ['template.list', {}], ['kop.data', {}]); if (Sesi.admin()) d.push(['guru.list', {}], ['mapel.list', {}], ['setelan.data', {}]);
+    if (!Sesi.boot) return; var m = Sesi.boot.me.mapel, d = m.slice(0, 5).map(function (x) { return ['ujian.list', { mapel: x }]; }); d.push(['siswa.list', {}], ['template.list', {}], ['kop.data', {}]); if (Sesi.admin()) d.push(['guru.list', {}], ['mapel.list', {}], ['setelan.data', {}], ['master.data', {}]);
     Data.prefetch(d); if (Sesi.mapel) Q('ujian.list', { mapel: Sesi.mapel }).then(function (l) { var x = []; l.slice(0, 4).forEach(function (u) { x.push(['ujian.detail', { id: u.id }], ['nilai.data', { ujian: u.id }]); }); Data.prefetch(x); }).catch(function () { });
   }
 };
