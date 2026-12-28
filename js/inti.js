@@ -9,7 +9,7 @@ function uid() { return window.crypto && crypto.randomUUID ? crypto.randomUUID()
 var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 function tgl(s) { var p = String(s).split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
 function isoTgl(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-function tglIndo(s) { if (!/^\d{4}-\d\d-\d\d/.test(s)) return s || ''; var d = tgl(s); return d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + d.getFullYear(); }
+function tglIndo(s) { if (!/^\d{4}-\d\d-\d\d/.test(s)) return s || ''; var d = tgl(s.slice(0, 10)); return d.getDate() + ' ' + BLN[d.getMonth()] + ' ' + d.getFullYear(); }
 function nf(n, d) { return Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: d === undefined ? 1 : d }); }
 var Simpan = {
   baca: function (k, t) { try { return JSON.parse((t || localStorage).getItem('sj_' + k)); } catch (e) { return null; } },
@@ -54,7 +54,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 window.addEventListener('appinstalled', function () { Pasang.ajakan = null; Pasang.sembunyi(); toast('Aplikasi terpasang. Buka dari layar utama.', 'ok'); });
 
 /* ---------- Klien API ---------- */
-var BACA = {}; 'auth.config auth.boot ujian.list ujian.detail nilai.data kop.data siswa.list guru.list mapel.list template.list setelan.data master.data'.split(' ').forEach(function (a) { BACA[a] = 1; });
+var BACA = {}; 'auth.config auth.boot ujian.list ujian.detail nilai.data kop.data siswa.list guru.list mapel.list template.list setelan.data master.data arsip.list arsip.ujian arsip.detail arsip.hitung'.split(' ').forEach(function (a) { BACA[a] = 1; });
 var AMAN_ULANG = { 'nilai.simpan': 1, 'scan.arsip': 1 };           // berkunci ujian + NIS, mengulang tidak menggandakan data
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
@@ -74,7 +74,7 @@ var API = {
   },
   _kirim: function (req, o, n) {
     if (DEMO) return Demo.kirim(req);
-    var self = this, ctrl = new AbortController(), batas = setTimeout(function () { ctrl.abort(); }, 45000), ulang = BACA[req.action] || AMAN_ULANG[req.action] || req.action === 'batch';
+    var self = this, ctrl = new AbortController(), batas = setTimeout(function () { ctrl.abort(); }, o.batas || 45000), ulang = BACA[req.action] || AMAN_ULANG[req.action] || req.action === 'batch';
     return fetch(CFG.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req), redirect: 'follow', signal: ctrl.signal })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (res) { clearTimeout(batas); if (!res.ok && res.error && res.error.code === 'SERVER_BUSY' && n < 3) return jeda(700 * (n + 1)).then(function () { return self._kirim(req, o, n + 1); }); return res; },
@@ -86,7 +86,7 @@ var API = {
 /* ---------- Lapisan data ---------- */
 function hashData(d) { var s = JSON.stringify(d) || '', h = 5381; for (var i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) | 0; return h; }
 /* Baca yang wajib diambil ulang setelah aksi tulis tertentu; sisanya tetap tampil seketika lalu disegarkan di latar */
-var DAMPAK = { 'nilai.simpan': /^$/, 'nilai.hapus': /^(nilai\.data|ujian\.list)/, 'soal.simpan': /^(nilai\.data|ujian)/, 'ujian.simpan': /^ujian/, 'ujian.hapus': /^ujian/, 'kop.simpan': /^(kop|ujian\.detail)/, 'template.simpan': /^(template|ujian|kop)/, 'template.hapus': /^template/, 'mapel.simpan': /^/, 'mapel.hapus': /^mapel/, 'siswa.impor': /^(siswa|ujian)/, 'siswa.simpan': /^(siswa|ujian)/, 'siswa.hapus': /^(siswa|ujian)/, 'guru.simpan': /^(guru|mapel)/, 'setelan.simpan': /^setelan/, 'setelan.sandi': /^$/, 'migrasi.pindai': /^$/, 'master.simpan': /^(master|auth\.config)/, 'master.pindai': /^$/, 'master.sinkron': /^(siswa|guru|ujian|master)/ };
+var DAMPAK = { 'nilai.simpan': /^$/, 'nilai.hapus': /^(nilai\.data|ujian\.list)/, 'soal.simpan': /^(nilai\.data|ujian)/, 'ujian.simpan': /^ujian/, 'ujian.hapus': /^ujian/, 'kop.simpan': /^(kop|ujian\.detail)/, 'template.simpan': /^(template|ujian|kop)/, 'template.hapus': /^template/, 'mapel.simpan': /^/, 'mapel.hapus': /^mapel/, 'siswa.impor': /^(siswa|ujian)/, 'siswa.simpan': /^(siswa|ujian)/, 'siswa.hapus': /^(siswa|ujian)/, 'guru.simpan': /^(guru|mapel)/, 'setelan.simpan': /^setelan/, 'setelan.sandi': /^$/, 'migrasi.pindai': /^$/, 'master.simpan': /^(master|auth\.config)/, 'master.pindai': /^$/, 'master.sinkron': /^(siswa|guru|ujian|master)/, 'arsip.buat': /^/, 'arsip.kembali': /^/ };
 var Data = {
   c: {}, inflight: {}, epoch: 0, dipakai: {}, antre: null, SEGAR: 30000,
   kunci: function (a, p) { return a + '|' + JSON.stringify(p || {}); },

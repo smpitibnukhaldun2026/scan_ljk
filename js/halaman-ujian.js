@@ -199,7 +199,7 @@ Halaman.rekap = {
   grafik: function (d, s) {
     var t = this.stat(d, s), jml = d.siswa.filter(function (x) { return !s.kelas || x.kelas === s.kelas; }).length; if (!t.n) return kosong('grafik', 'Belum ada nilai', 'Mulai dari Koreksi Scan atau Input Nilai.', '<a class="tbl utama" href="#/scan?u=' + d.u.id + '">Koreksi Scan</a>');
     var p = t.tuntas / t.n, K = 2 * Math.PI * 42, ks = Object.keys(t.kelas).sort(), a = [['Dinilai', t.n + '/' + jml], ['Rata-rata', nf(t.rata)], ['Tertinggi', nf(t.tinggi)], ['Terendah', nf(t.rendah)]];
-    return (t.lengkap < t.n ? '<p class="catatan">Skor isian atau uraian ' + (t.n - t.lengkap) + ' siswa belum lengkap, jadi nilainya masih sementara. <a href="#/nilai?u=' + d.u.id + '">Lengkapi sekarang</a></p>' : '') + '<dl class="angka">' + a.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl><div class="grafik3"><div class="kartu"><h3>Sebaran nilai</h3>' + batang(t.bin, LBL, 'siswa') + '</div><div class="kartu"><h3>Rata-rata per kelas</h3>' + batang(ks.map(function (k) { return Math.round(t.kelas[k].j / t.kelas[k].n * 10) / 10; }), ks, '') + '</div><div class="kartu"><h3>Ketuntasan (batas ' + nf(d.u.kkm) + ')</h3><div class="donat"><svg viewBox="0 0 100 100" role="img" aria-label="' + Math.round(p * 100) + ' persen tuntas"><circle cx="50" cy="50" r="42" class="dasar"/><circle cx="50" cy="50" r="42" class="nilai" stroke-dasharray="' + K * p + ' ' + K + '" transform="rotate(-90 50 50)"/><text x="50" y="57">' + Math.round(p * 100) + '%</text></svg><p><b>' + t.tuntas + '</b> tuntas<br><b>' + (t.n - t.tuntas) + '</b> belum tuntas</p></div></div></div>';
+    return (t.lengkap < t.n ? '<p class="catatan">Skor isian atau uraian ' + (t.n - t.lengkap) + ' siswa belum lengkap, jadi nilainya masih sementara.' + (d.arsip ? '' : ' <a href="#/nilai?u=' + d.u.id + '">Lengkapi sekarang</a>') + '</p>' : '') + '<dl class="angka">' + a.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl><div class="grafik3"><div class="kartu"><h3>Sebaran nilai</h3>' + batang(t.bin, LBL, 'siswa') + '</div><div class="kartu"><h3>Rata-rata per kelas</h3>' + batang(ks.map(function (k) { return Math.round(t.kelas[k].j / t.kelas[k].n * 10) / 10; }), ks, '') + '</div><div class="kartu"><h3>Ketuntasan (batas ' + nf(d.u.kkm) + ')</h3><div class="donat"><svg viewBox="0 0 100 100" role="img" aria-label="' + Math.round(p * 100) + ' persen tuntas"><circle cx="50" cy="50" r="42" class="dasar"/><circle cx="50" cy="50" r="42" class="nilai" stroke-dasharray="' + K * p + ' ' + K + '" transform="rotate(-90 50 50)"/><text x="50" y="57">' + Math.round(p * 100) + '%</text></svg><p><b>' + t.tuntas + '</b> tuntas<br><b>' + (t.n - t.tuntas) + '</b> belum tuntas</p></div></div></div>';
   },
   tabel: function (d, s) {
     var f = this.saring(d, s); if (!f.length) return '<p class="ket">Tidak ada siswa yang cocok dengan saringan.</p>';
@@ -207,7 +207,7 @@ Halaman.rekap = {
       var r = x.r, k = r && CC.rekap(d.soal, r.jawaban, r.manual); return '<tr><th scope="row"><span>' + esc(x.s.nama) + '<small>' + x.s.nis + ' · ' + esc(x.s.kelas) + '</small></span></th><td class="ang"><b>' + (r ? nf(r.nilai) : '-') + '</b></td><td class="ang">' + (r ? nf(r.total, 2) : '-') + '</td><td>' + (!r ? pil('Belum dinilai') : r.status !== 'lengkap' ? pil('Sementara', 'oranye') : r.nilai >= d.u.kkm ? pil('Tuntas', 'hijau') : pil('Belum tuntas', 'merah')) + '</td>' + d.soal.map(function (q) { var v = k && k.rinci[q.nomor]; return '<td class="no ' + (!r ? '' : q.anulir ? 'kosong-nilai' : v === null ? 'kosong-nilai' : v >= q.bobot ? 'penuh' : v > 0 ? 'separuh' : 'nol') + '">' + (!r ? '' : q.anulir === 'hapus' ? '–' : v === null ? '?' : nf(v, 2)) + '</td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>';
   },
-  data: function () { var a = Data.lihat('ujian.detail', { id: Router.q.u }); return { u: a.ujian, soal: a.soal.filter(CC.aktif), siswa: a.siswa, nilai: Data.lihat('nilai.data', { ujian: Router.q.u }) }; },
+  data: function () { if (Router.id === 'arsip') return Halaman.arsip.d(Router.q); var a = Data.lihat('ujian.detail', { id: Router.q.u }); return { u: a.ujian, soal: a.soal.filter(CC.aktif), siswa: a.siswa, nilai: Data.lihat('nilai.data', { ujian: Router.q.u }) }; },
   aksi: {
     cari: function (i) { Halaman.rekap.ubah('cari', i.value.trim()); }, min: function (i) { Halaman.rekap.ubah('min', i.value.replace(/\D/g, '')); }, maks: function (i) { Halaman.rekap.ubah('maks', i.value.replace(/\D/g, '')); },
     jawaban: function () { formJawaban(); },
@@ -223,9 +223,65 @@ Halaman.rekap = {
       var C = [['Ringkasan', 'Nilai'], ['Siswa dinilai', t.n], ['Rata-rata', t.rata], ['Tertinggi', t.tinggi], ['Terendah', t.rendah], ['Batas tuntas', d.u.kkm], ['Tuntas', t.tuntas], ['Belum tuntas', t.n - t.tuntas]];
       Berkas.unduh(Berkas.buatXlsx([{ nama: 'Nilai', kepala: 3, baris: A, lebar: [5, 14, 30, 9].concat(d.soal.map(function () { return 8; }), [9, 9, 15]) }, { nama: 'Per Soal', baris: B, lebar: [6, 18, 12, 8, 15, 20, 38] }, { nama: 'Ringkasan', baris: C, lebar: [20, 12] }]), nm + '.xlsx'); toast('Excel siap', 'ok');
     },
-    pdf: function () { var d = Halaman.rekap.data(), s = st('rekap' + Router.q.u); Q('kop.data', d.u.template ? { template: d.u.template } : { ujian: d.u.id }).then(function (k) { d.kop = k; return pdfRekap(d, Halaman.rekap.saring(d, s), Halaman.rekap.stat(d, s), s.kelas); }).then(function (b) { Berkas.unduh(b, 'Nilai ' + d.u.nama + (s.kelas ? ' ' + s.kelas : '') + '.pdf'); toast('PDF siap', 'ok'); }).catch(function (e) { console.error(e); toast('PDF gagal dibuat.', 'galat'); }); }
+    pdf: function () { var d = Halaman.rekap.data(), s = st('rekap' + Router.q.u); kopRekap(d).then(function (k) { d.kop = k; return pdfRekap(d, Halaman.rekap.saring(d, s), Halaman.rekap.stat(d, s), s.kelas); }).then(function (b) { Berkas.unduh(b, 'Nilai ' + d.u.nama + (s.kelas ? ' ' + s.kelas : '') + '.pdf'); toast('PDF siap', 'ok'); }).catch(function (e) { console.error(e); toast('PDF gagal dibuat.', 'galat'); }); }
   },
   ubah: debounce(function (k, v) { var s = st('rekap' + Router.q.u); s[k] = v; $('#trekap').innerHTML = Halaman.rekap.tabel(Halaman.rekap.data(), s); }, 80)
+};
+function kopRekap(d) { return Q('kop.data', d.u.template || d.arsip ? { template: d.u.template } : { ujian: d.u.id }); }
+
+/* ================= ARSIP SEMESTER ================= */
+var BATAS_LEMBAR = 3000;                                              // perkiraan jumlah lembar yang masih terasa cepat
+function semesterKini() { var d = new Date(), b = d.getMonth() + 1, t = d.getFullYear(); return b > 6 ? { semester: 'Ganjil', tahun: t + '/' + (t + 1) } : { semester: 'Genap', tahun: (t - 1) + '/' + t }; }
+function rentangSemester(sm, th) { var a = +String(th).slice(0, 4); return !a ? ['', ''] : sm === 'Genap' ? [(a + 1) + '-01-01', (a + 1) + '-06-30'] : [a + '-07-01', a + '-12-31']; }
+Halaman.arsip = {
+  judul: 'Arsip Semester', bebas: true, induk: 'arsip',
+  muat: function (q) { return q.u ? [['arsip.list', {}], ['arsip.detail', { arsip: q.a, ujian: q.u }]] : q.a ? [['arsip.list', {}], ['arsip.ujian', { arsip: q.a }]] : [['arsip.list', {}]]; },
+  d: function (q) { var a = Data.lihat('arsip.detail', { arsip: q.a, ujian: q.u }); return { u: a.ujian, soal: a.soal.filter(CC.aktif), siswa: a.siswa, nilai: a.nilai, arsip: 1 }; },
+  render: function (ctx) {
+    var q = ctx.q, H = Halaman.arsip; return Promise.all(H.muat(q).map(function (x) { return Q(x[0], x[1]); })).then(function (h) {
+      if (!q.a) return H.daftar(h[0]);
+      var a = h[0].daftar.find(function (x) { return x.id === q.a; }); if (!a) return kepala('Arsip Semester') + '<div class="badan">' + kosong('buku', 'Arsip tidak ada', 'Mungkin sudah dikembalikan ke aplikasi.', '<a class="tbl utama" href="#/arsip">Semua arsip</a>') + '</div>';
+      return q.u ? H.nilai(q, a) : H.isi(a, h[1]);
+    }, function (e) { if (e.code === 'NOT_FOUND' && /Aksi/.test(e.message) || e.code === 'VALIDATION') throw new ApiError('X', 'Server Scan Jawaban belum versi 1.14.0. Perbarui berkas di Apps Script, lalu Deploy sebagai Versi baru.'); throw e; });
+  },
+  daftar: function (d) {
+    var ad = Sesi.admin(), p = Math.min(100, Math.round(d.lembar / BATAS_LEMBAR * 100));
+    return kepala('Arsip Semester', d.daftar.length + ' arsip', ad ? '<button class="tbl terang" data-aksi="buat">' + ikon('tambah') + 'Arsipkan</button>' : '') + '<div class="badan">' +
+      (ad ? '<div class="kartu form"><h2>Isi aplikasi sekarang</h2><p class="ket"><b>' + nf(d.lembar) + '</b> lembar nilai. ' + (p < 80 ? 'Masih ringan, belum perlu diarsipkan.' : 'Sudah banyak. Arsipkan semester yang selesai supaya aplikasi tetap cepat.') + '</p><div class="ukur' + (p >= 80 ? ' penuh' : '') + '" role="img" aria-label="' + p + ' persen dari anjuran ' + nf(BATAS_LEMBAR) + ' lembar"><i style="width:' + p + '%"></i></div></div>' : '') +
+      (d.daftar.length ? '<div class="kisi-arsip">' + d.daftar.map(function (a) { return '<article class="kartu arsip"><h3><a href="#/arsip?a=' + encodeURIComponent(a.id) + '">' + esc(a.semester + ' ' + a.tahun) + '</a></h3><p>' + esc(a.sekolah) + '</p><p class="ket">' + nf(a.ujian) + ' ujian · ' + nf(a.lembar) + ' lembar · ' + nf(a.siswa) + ' siswa</p><p class="ket">Kode ' + esc(a.id) + '</p></article>'; }).join('') + '</div>' : kosong('jam', 'Belum ada arsip', ad ? 'Setelah satu semester selesai, pindahkan nilainya ke spreadsheet tersendiri. Rekapnya tetap bisa dibuka di sini.' : 'Nilai semester lalu akan muncul di sini setelah diarsipkan admin.')) + '</div>';
+  },
+  isi: function (a, l) {
+    var g = {}; l.forEach(function (u) { (g[u.mapel] = g[u.mapel] || []).push(u); });
+    return kepala(a.semester + ' ' + a.tahun, a.sekolah) + '<div class="badan"><div class="kartu form"><h2>Identitas arsip</h2><dl class="identitas">' + [['Nama', a.nama], ['Kode', a.id], ['Rentang ujian', tglIndo(a.dari) + ' sampai ' + tglIndo(a.sampai)], ['Isi', nf(a.ujian) + ' ujian, ' + nf(a.lembar) + ' lembar, ' + nf(a.siswa) + ' siswa'], ['Dibuat', tglIndo(a.dibuat) + ' oleh ' + a.oleh]].map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      (Sesi.admin() ? '<div class="saring unduh">' + (/^https:/.test(a.url) ? '<a class="tbl utama" href="' + esc(a.url) + '" target="_blank" rel="noopener">Buka spreadsheet</a>' : '') + '<button class="tbl" data-aksi="kembali2">Kembalikan ke aplikasi</button></div>' : '') + '</div>' +
+      (l.length ? Object.keys(g).map(function (m) { return '<h2 class="judul-mapel">' + esc(m) + '</h2><div class="kartu rapat">' + g[m].map(function (u) { return '<a class="orang" href="#/arsip?a=' + encodeURIComponent(a.id) + '&u=' + encodeURIComponent(u.id) + '"><b>' + esc(u.nama) + '</b><small>' + tglIndo(u.tanggal) + ' · ' + esc(u.kelas.join(', ')) + ' · ' + u.n + ' siswa · rata-rata ' + nf(u.rata) + '</small></a>'; }).join('') + '</div>'; }).join('') : kosong('buku', 'Tidak ada ujian mapel Anda', 'Arsip ini tidak memuat ujian dari mapel yang Anda ampu.')) + '</div>';
+  },
+  nilai: function (q, a) {
+    var d = this.d(q), R = Halaman.rekap, s = st('rekap' + q.u, { kelas: '', cari: '', min: '', maks: '' });
+    return kepala(d.u.nama, 'Arsip ' + a.semester + ' ' + a.tahun + ' · ' + d.u.mapel) + '<div class="badan"><div class="saring unduh">' + (d.u.kelas.length > 1 ? '<select aria-label="Kelas" data-change="kls">' + opsi([['', 'Semua kelas']].concat(d.u.kelas), s.kelas) + '</select>' : '') + '<button class="tbl utama" data-aksi="excel">' + ikon('unduh') + 'Nilai Excel</button><button class="tbl utama" data-aksi="pdf">' + ikon('unduh') + 'Nilai PDF</button><button class="tbl" data-aksi="jawaban">' + ikon('unduh') + 'Hasil jawaban</button></div>' + infoAnulir(d.soal) + '<div id="grafik">' + R.grafik(d, s) + '</div><div class="saring"><div class="cari">' + ikon('cari') + '<input type="search" placeholder="Cari NIS atau nama" aria-label="Cari siswa" value="' + esc(s.cari) + '" data-input="cari"></div></div><div id="trekap">' + R.tabel(d, s) + '</div></div>';
+  },
+  form: function (v) {
+    var H = Halaman.arsip;
+    Dialog.buka('<h2>Arsipkan semester</h2><p>Nilai dipindah ke spreadsheet baru dengan identitas ini.</p>' + isian('sekolah', 'Nama sekolah', v.sekolah) + '<label class="isian"><span>Semester</span><select name="semester">' + opsi(['Ganjil', 'Genap'], v.semester) + '</select></label>' + isian('tahun', 'Tahun ajaran', v.tahun, { ph: '2026/2027' }) + '<div class="berdua">' + isian('dari', 'Ujian dari tanggal', v.dari, { tipe: 'date' }) + isian('sampai', 'Sampai tanggal', v.sampai, { tipe: 'date' }) + '</div><p class="catatan netral">Nama spreadsheet:<br><b id="namaarsip"></b></p>' + aksiDlg('Periksa isinya'), function (f) {
+      var o = {}; ['sekolah', 'semester', 'tahun', 'dari', 'sampai'].forEach(function (k) { o[k] = String(f.get(k) || '').trim(); }); return Q('arsip.hitung', { dari: o.dari, sampai: o.sampai }, { paksa: true }).then(function (h) { H.yakin(o, h); });
+    });
+    var dl = $('#dialog'), el = function (n) { return dl.querySelector('[name=' + n + ']'); }, nama = function () { $('#namaarsip').textContent = 'Arsip Scan Jawaban - ' + (el('sekolah').value.trim() || '…') + ' - ' + el('tahun').value.trim().replace('/', '-') + ' ' + el('semester').value; };
+    ['semester', 'tahun'].forEach(function (n) { el(n).addEventListener('input', function () { var r = rentangSemester(el('semester').value, el('tahun').value); el('dari').value = r[0]; el('sampai').value = r[1]; nama(); }); }); el('sekolah').addEventListener('input', nama); nama();
+  },
+  yakin: function (o, h) {
+    if (!h.ujian) throw new ApiError('VALIDATION', 'Tidak ada ujian yang sudah dinilai pada rentang tanggal itu.');
+    var kunci = uid(), daftar = function (l, t) { return '<details><summary>' + t + '</summary><ul>' + l.slice(0, 30).map(function (x) { return '<li>' + esc(x.mapel + ': ' + x.nama) + (x.n ? ' (' + x.n + ' siswa)' : '') + '</li>'; }).join('') + '</ul></details>'; };
+    Dialog.buka('<h2>Pindahkan ke arsip?</h2><p><b>' + nf(h.ujian) + ' ujian</b> dengan <b>' + nf(h.lembar) + ' lembar nilai</b> dari ' + nf(h.siswa) + ' siswa. ' + h.mapel.map(function (m) { return esc(m[0]) + ' ' + m[1]; }).join(', ') + '.</p>' + (h.baru.length ? '<p class="catatan">Ada nilai yang disimpan hari ini. Pastikan semua guru sudah selesai dan tidak ada antrean yang belum terkirim di HP mereka.</p>' + daftar(h.baru, h.baru.length + ' ujian berubah hari ini') : '') + (h.belum.length ? '<p class="catatan">Sebagian skor isian atau uraian belum lengkap. Setelah diarsipkan, nilai tidak bisa diubah kecuali arsipnya dikembalikan.</p>' + daftar(h.belum, h.belum.length + ' ujian belum lengkap') : '') + (h.kosong ? '<p class="ket">' + h.kosong + ' ujian tanpa nilai tetap di aplikasi.</p>' : '') + '<p class="ket">Salinan dicocokkan dulu, baru data lama dihapus dari aplikasi. Bisa memakan waktu sampai 1 menit, jangan tutup halaman ini.</p>' + aksiDlg('Arsipkan sekarang'), function () {
+      if (Antre.jumlah()) throw new ApiError('X', 'Masih ada nilai yang sedang dikirim. Tunggu sebentar, lalu coba lagi.');
+      return T('arsip.buat', Object.assign({ kunci: kunci }, o), { batas: 330000, sesudah: [['arsip.list', {}]] }).then(function (r) { Dialog.tutup(); toast(nf(r.lembar) + ' lembar sudah diarsipkan', 'ok'); Sesi.segarkan(); location.hash = '#/arsip?a=' + encodeURIComponent(r.id); });
+    });
+  },
+  aksi: {
+    buat: function () { var k = semesterKini(), r = rentangSemester(k.semester, k.tahun); Halaman.arsip.form({ sekolah: (Data.lihat('arsip.list', {}) || {}).sekolah || '', semester: k.semester, tahun: k.tahun, dari: r[0], sampai: r[1] }); },
+    kls: function (i) { st('rekap' + Router.q.u).kelas = i.value; Router.tampil(true); }, cari: function (i) { Halaman.rekap.ubah('cari', i.value.trim()); },
+    excel: function () { Halaman.rekap.aksi.excel(); }, pdf: function () { Halaman.rekap.aksi.pdf(); }, jawaban: function () { formJawaban(); },
+    kembali2: function () { var id = Router.q.a; Dialog.tanya('Kembalikan arsip?', 'Semua ujian dan nilainya masuk lagi ke aplikasi dan bisa diubah. Spreadsheet arsip tetap ada di Google Drive sebagai salinan.', 'Kembalikan').then(function (y) { if (!y) return; toast('Mengembalikan arsip…'); T('arsip.kembali', { id: id }, { batas: 330000, sesudah: [['arsip.list', {}]] }).then(function (r) { toast(r.ujian + ' ujian sudah kembali', 'ok'); Sesi.segarkan(); location.hash = '#/arsip'; }, gagal); }); }
+  }
 };
 /* ---------- Unduh hasil jawaban siswa per kelas ---------- */
 function formJawaban() {
@@ -233,7 +289,7 @@ function formJawaban() {
   Dialog.buka('<h2>Unduh hasil jawaban</h2><p>Berisi jawaban tiap siswa per nomor, kuncinya, dan nilainya.</p><label class="isian"><span>Kelas</span><select name="kelas">' + opsi(d.u.kelas.map(function (k) { return [k, 'Kelas ' + k + ' (' + (n[k] || [0, 0])[1] + ' dari ' + (n[k] || [0, 0])[0] + ' dinilai)']; }).concat(d.u.kelas.length > 1 ? [['', 'Semua kelas, dipisah per kelas']] : []), kl) + '</select></label><label class="isian"><span>Bentuk berkas</span><select name="bentuk">' + opsi([['xlsx', 'Excel, bisa diolah lagi'], ['pdf', 'PDF, siap cetak']], 'xlsx') + '</select></label>' + aksiDlg('Unduh'), function (f) {
     var k = f.get('kelas'), ks = (k ? [k] : d.u.kelas).filter(function (x) { return n[x]; }), nm = 'Jawaban ' + d.u.nama + (k ? ' ' + k : ' semua kelas'); if (!ks.length) return toast('Kelas ini belum punya siswa.', 'galat');
     if (f.get('bentuk') === 'xlsx') { Berkas.unduh(xlsxJawaban(d, ks), nm + '.xlsx'); Dialog.tutup(); toast('Excel siap', 'ok'); return; }
-    return Q('kop.data', d.u.template ? { template: d.u.template } : { ujian: d.u.id }).then(function (kp) { d.kop = kp; return pdfJawaban(d, ks); }).then(function (b) { Berkas.unduh(b, nm + '.pdf'); Dialog.tutup(); toast('PDF siap', 'ok'); });
+    return kopRekap(d).then(function (kp) { d.kop = kp; return pdfJawaban(d, ks); }).then(function (b) { Berkas.unduh(b, nm + '.pdf'); Dialog.tutup(); toast('PDF siap', 'ok'); });
   });
 }
 /* Isi satu sel: teks jawaban + penilaian (4 benar, 5 salah, 6 sebagian/ganda, 0 netral) */

@@ -1,7 +1,7 @@
 /* demo.js — server tiruan di peramban untuk mode demo. Aturannya memakai logika.js yang sama dengan server asli. Semua nama hanya contoh. */
 (function () {
   if (!DEMO) return;
-  var KEY = { Siswa: 'nis' }, D = {}, simpanan = Simpan.baca('demo15', sessionStorage), props = { SEKOLAH: 'SMP Contoh Nusantara' };
+  var KEY = { Siswa: 'nis', Mapel: 'kode' }, D = {}, simpanan = Simpan.baca('demo15', sessionStorage), props = { SEKOLAH: 'SMP Contoh Nusantara' };
   var kunci = function (t) { return KEY[t] || 'id'; };
   var DBx = {
     all: function (t) { return D[t] = D[t] || []; }, get: function (t, id) { return this.all(t).find(function (r) { return r[kunci(t)] === id; }) || null; },
@@ -12,11 +12,17 @@
     db: DBx, demo: true, prop: function (k) { return props[k] || ''; }, setProp: function (k, v) { props[k] = v; }, uuid: uid, now: function () { return new Date().toISOString().slice(0, 19).replace('T', ' '); },
     lock: function (fn) { var r = fn(); simpanD(); return r; }, buatToken: function (id) { return 'demo.' + id; }, cekToken: function (t) { return /^demo\./.test(t || '') ? { id: t.slice(5) } : null; },
     google: function () { throw CC.galat('SETUP', 'Mode demo.'); }, darurat: function () { throw CC.galat('SETUP', 'Mode demo.'); }, gantiSandi: function () { }, arsip: function () { }, segarkan: function () { },
+    arsipTulis: function (m, isi) { var id = uid(); D.IsiArsip = [{ id: id, isi: JSON.parse(JSON.stringify(isi)) }].concat(D.IsiArsip || []); return { id: id, url: '' }; }, tetapkan: function () { },
+    arsipBaca: function (id, t, a, n) { var l = D.IsiArsip.find(function (x) { return x.id === id; }).isi[t]; return a === undefined ? l : l.slice(a, a + n); },
+    periksa: function () { return [['ok', 'Spreadsheet database hanya bisa dibuka pemilik', ''], ['info', 'Folder foto lembar jawaban dibagikan ke 1 akun', 'rina@contoh.sch.id. Hapus yang tidak perlu.'], ['ok', 'Cadangan otomatis berjalan', '']]; },
+    cadangkan: function (j, l) { var c = JSON.parse(props.CADANGAN || '[]'), id = uid(); D.IsiCadangan = D.IsiCadangan || {}; var x = {}; Object.keys(D).forEach(function (t) { if (Array.isArray(D[t])) x[t] = D[t]; }); D.IsiCadangan[id] = JSON.parse(JSON.stringify(x)); props.CADANGAN = JSON.stringify([{ id: id, w: CC.env.now(), j: j }].concat(c).slice(0, 5)); simpanD(); },
+    cadanganBaca: function (id, T) { var o = {}; T.forEach(function (t) { o[t] = (D.IsiCadangan[id] || {})[t] || []; }); return JSON.parse(JSON.stringify(o)); },
     masterJadwal: function () { }, masterTukar: function () { throw CC.galat('SETUP', 'Mode demo.'); },
     masterAmbil: function () {                                         // contoh: satu siswa naik kelas, satu lulus, satu kelas baru
-      var l = DBx.all('Siswa').map(function (s, i) { return { NIS: s.nis, NISN: '00' + s.nis + '11', Nama_Lengkap: s.nama, Kelas: i === 0 ? '8B' : s.kelas, Status_Aktif: i === 41 ? 'Nonaktif' : 'Aktif' }; });
-      ['Alya Contoh', 'Bima Contoh', 'Citra Contoh'].forEach(function (n, i) { l.push({ NIS: String(250101 + i), NISN: '', Nama_Lengkap: n, Kelas: '7A', Status_Aktif: 'Aktif' }); }); l.push({ NIS: '', NISN: '', Nama_Lengkap: 'Dewi Contoh', Kelas: '7A', Status_Aktif: 'Aktif' });
-      return { siswa: l, pegawai: [['Rina Wulandari, S.Pd.', 'rina@contoh.sch.id', 'Guru Matematika'], ['Bagas Pratama', 'bagas@contoh.sch.id', 'Guru IPA'], ['Sari Contoh', 'sari@contoh.sch.id', 'Guru Bahasa Indonesia'], ['Joko Contoh', 'joko@contoh.sch.id', 'Staf TU']].map(function (x) { return { Nama_Lengkap: x[0], Email: x[1], Jabatan: x[2], Status_Kerja: 'Aktif' }; }) };
+      var l = DBx.all('Siswa').map(function (s, i) { return { NIS: s.nis, NISN: '00' + s.nis + '11', Nama_Lengkap: s.nama, Kelas: i === 0 ? '8B' : s.kelas, Status_Aktif: i === 41 ? 'Nonaktif' : 'Aktif', Unit: 'SMPIT Kampus 1' }; });
+      ['Alya Contoh', 'Bima Contoh', 'Citra Contoh'].forEach(function (n, i) { l.push({ NIS: String(250101 + i), NISN: '', Nama_Lengkap: n, Kelas: '7A', Status_Aktif: 'Aktif', Unit: 'SMPIT Kampus 2' }); }); l.push({ NIS: '', NISN: '', Nama_Lengkap: 'Dewi Contoh', Kelas: '7A', Status_Aktif: 'Aktif' });
+      return { siswa: l, pegawai: [['Rina Wulandari, S.Pd.', 'rina@contoh.sch.id', 'Guru Matematika'], ['Bagas Pratama', 'bagas@contoh.sch.id', 'Guru IPA'], ['Sari Contoh', 'sari@contoh.sch.id', 'Guru Bahasa Indonesia'], ['Joko Contoh', 'joko@contoh.sch.id', 'Staf TU']].map(function (x) { return { Nama_Lengkap: x[0], Email: x[1], Jabatan: x[2], Status_Kerja: 'Aktif' }; }),
+        mengajar: [['bagas@contoh.sch.id', 'IPA'], ['sari@contoh.sch.id', 'Bahasa Indonesia'], ['sari@contoh.sch.id', 'Prakarya']].map(function (x) { return { Email_Guru: x[0], Nama_Mapel: x[1] }; }) };
     },
     migrasi: function () { throw CC.galat('SETUP', 'Impor dari spreadsheet lama tersedia setelah backend dipasang.'); }, catat: function (a, e) { console.error(a, e); }
   };
